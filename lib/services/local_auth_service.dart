@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'package:meesign_client/services/settings_controller.dart';
@@ -12,19 +13,29 @@ class LocalAuthService {
   /// Use this function for protected actions like approving tasks or
   /// joining groups ...
   static Future<bool> authUser(SettingsController settingsController) async {
-    final auth = LocalAuthentication();
-    final canAuthenticateWithBiometrics = await auth.canCheckBiometrics;
-    final canAuthenticate =
-        canAuthenticateWithBiometrics || await auth.isDeviceSupported();
-
     // If user turned of local auth, just return true to fake success
     final currentSettings = settingsController.currentSettings;
     if (!currentSettings.authenticateProtectedActions) {
       return true;
     }
 
-    // If the device doesn't have any way to authenticate (pin/faceID/fingerprint...)
-    if (!canAuthenticate) {
+    final auth = LocalAuthentication();
+    try {
+      final canAuthenticateWithBiometrics = await auth.canCheckBiometrics;
+      final canAuthenticate =
+          canAuthenticateWithBiometrics || await auth.isDeviceSupported();
+
+      // If the device doesn't have any way to authenticate (pin/faceID/fingerprint...)
+      if (!canAuthenticate) {
+        return false;
+      }
+    } on MissingPluginException catch (e) {
+      if (kDebugMode) {
+        print('Local auth unimplemented for this platform!');
+        print(e);
+      }
+
+      // Device doesn't have any way to authenticate
       return false;
     }
 
